@@ -137,6 +137,21 @@ class NativeAudioEngineModule(private val reactContext: ReactApplicationContext)
         promise.resolve(null)
     }
 
+    override fun setFadeDuration(seconds: Double, promise: Promise) {
+        AudioEngine.setFadeDuration(seconds)
+        promise.resolve(null)
+    }
+
+    override fun setFadeDurations(fadeInSeconds: Double, fadeOutSeconds: Double, promise: Promise) {
+        AudioEngine.setFadeDurations(fadeInSeconds, fadeOutSeconds)
+        promise.resolve(null)
+    }
+
+    override fun setFadeCurve(curve: String, promise: Promise) {
+        AudioEngine.setFadeCurve(curve)
+        promise.resolve(null)
+    }
+
     override fun setMixWithOthers(enabled: Boolean) {
         AudioEngine.setMixWithOthers(enabled)
     }

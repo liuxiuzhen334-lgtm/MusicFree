@@ -16,7 +16,14 @@ jest.mock('react-native-mmkv', () => ({
 jest.mock('@/infra/storage', () => ({
     getOrCreateMMKV: () => ({ addOnValueChangedListener: () => ({}) }),
     getObject: (_store: unknown, key: string) => mockStored.get(key),
-    setObject: () => true,
+    setObject: (_store: unknown, key: string, value: unknown) => {
+        if (value === undefined) {
+            mockStored.delete(key);
+        } else {
+            mockStored.set(key, value);
+        }
+        return true;
+    },
 }));
 
 const config = new Config();
@@ -147,6 +154,41 @@ describe('配置值域校验', () => {
         ).toBe(false);
     });
 
+    it.each(['basic.fadeInSeconds', 'basic.fadeOutSeconds'] as const)(
+        '独立淡入淡出 %s',
+        key => {
+            expect(config.get(key)).toBeUndefined();
+            expect(readConfigHook(key)).toBeUndefined();
+            for (const value of [0, 2.5, 300]) {
+                expect(config.isValid(key, value)).toBe(true);
+            }
+            for (const value of [-0.1, 300.1, NaN, Infinity, '5']) {
+                expect(config.isValid(key, value)).toBe(false);
+            }
+            mockStored.set(key, 0);
+            expect(config.get(key)).toBe(0);
+            expect(readConfigHook(key)).toBe(0);
+        },
+    );
+
+    it('淡化曲线默认线性并支持三种模式', () => {
+        expect(config.get('basic.fadeCurve')).toBe('linear');
+        for (const curve of ['linear', 'gentle', 'strong'] as const) {
+            expect(config.isValid('basic.fadeCurve', curve)).toBe(true);
+            config.set('basic.fadeCurve', curve);
+            expect(config.get('basic.fadeCurve')).toBe(curve);
+        }
+        expect(config.isValid('basic.fadeCurve', 'unknown')).toBe(false);
+    });
+
+    it('淡入淡出时长允许 0–300 秒并拒绝越界', () => {
+        expect(config.isValid('basic.fadeDurationSeconds', 0)).toBe(true);
+        expect(config.isValid('basic.fadeDurationSeconds', 12.5)).toBe(true);
+        expect(config.isValid('basic.fadeDurationSeconds', 300)).toBe(true);
+        expect(config.isValid('basic.fadeDurationSeconds', -0.1)).toBe(false);
+        expect(config.isValid('basic.fadeDurationSeconds', 300.1)).toBe(false);
+    });
+
     it('归一化位置：0–1 闭区间，越界与非数字拒绝', () => {
         expect(config.isValid('floatingLyric.desktop.positionY', 0)).toBe(true);
         expect(config.isValid('floatingLyric.desktop.positionY', 1)).toBe(true);
@@ -204,6 +246,7 @@ describe('配置值域校验', () => {
         const cases: [ConfigKey, readonly unknown[]][] = [
             // 语言取 i18n 的支持列表，新增语言时漏补规则即在此报错
             ['app.language', SUPPORTED_LOCALES],
+            ['app.fontSize', ['small', 'standard', 'large', 'xlarge']],
             ['basic.playQualityOrder', ['asc', 'desc']],
             ['basic.downloadQualityOrder', ['asc', 'desc']],
             ['basic.defaultPlayQuality', ['low', 'standard', 'high', 'super']],

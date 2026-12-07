@@ -82,6 +82,21 @@
             <data android:scheme="content" />
             <data android:mimeType="audio/*" />
         </intent-filter>
+        <!-- 音频轨 WebM 常被文件管理器标成 video/webm；仍交给 Media3 按轨道播放 -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="file" />
+            <data android:mimeType="video/webm" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="content" />
+            <data android:mimeType="video/webm" />
+        </intent-filter>
         <!-- 处理 JavaScript 文件 -->
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />

@@ -249,7 +249,12 @@ export class PlayerSession {
                 this.#mmkv,
                 PLAYER_PERSIST_KEYS.playbackRate,
             );
-            if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
+            if (
+                typeof raw !== 'number' ||
+                !Number.isFinite(raw) ||
+                raw < 25 ||
+                raw > 400
+            ) {
                 return 1;
             }
             return raw / RATE_WIRE_SCALE;

@@ -266,6 +266,14 @@ export interface Spec extends TurboModule {
     getRate(): Promise<number>;
     /** 线性音量 0..1 */
     setVolume(volume: number): Promise<void>;
+    /** 每首歌曲开头与结尾的淡入淡出时长（秒；0=关闭） */
+    setFadeDuration(seconds: number): Promise<void>;
+    /** 独立淡入、淡出时长（秒；0=关闭该端） */
+    setFadeDurations(
+        fadeInSeconds: number,
+        fadeOutSeconds: number,
+    ): Promise<void>;
+    setFadeCurve(curve: string): Promise<void>;
     setMixWithOthers(enabled: boolean): void;
 
     getProgress(): Promise<Progress>;

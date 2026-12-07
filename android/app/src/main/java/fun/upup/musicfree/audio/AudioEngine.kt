@@ -185,6 +185,14 @@ object AudioEngine {
     /** 进度循环是否在跑；仅播放中 + 停播后的尾巴窗口内跑。 */
     private var ticking = false
 
+    /** 歌曲时间轴两端的淡入淡出时长；0=关闭。音量包络在主线程按帧更新。 */
+    private var fadeInDurationMs = 0L
+    private var fadeOutDurationMs = 0L
+    private var fadeCurve = FadeCurve.LINEAR
+    private var fadeTicking = false
+    /** setVolume 的目标音量；淡入淡出只乘包络，不覆盖调用方的音量偏好。 */
+    private var outputVolume = 1f
+
     private data class ProgressSample(
         val positionSec: Double,
         val durationSec: Double,
@@ -562,6 +570,7 @@ object AudioEngine {
         slots = listOfNotNull(item, nextSlot)
         cancelStalePending()
         p.setMediaSources(sources)
+        applyFadeVolume(p)
         p.prepare()
         p.playWhenReady = play
         onDone(true)
@@ -598,6 +607,7 @@ object AudioEngine {
         p.seekToNextMediaItem() // 推进到 slot1(已暖)，SEEK 过渡 handler 忽略、不动 slots
         p.removeMediaItem(0)    // 删旧 curr，当前回到 index0
         slots = listOfNotNull(item, nextSlot) // 先更新真相源
+        applyFadeVolume(p)
         cancelStalePending()    // 取消旧 curr 残留在途(若有)；matched/next 的 cacheKey 仍在槽、不误取消
         // 用传入 item 的最新 meta 刷新当前(占位 URI 同 cacheKey 不变 → 仅改 metadata 不重缓冲)
         p.currentMediaItem?.let { cur ->
@@ -681,13 +691,38 @@ object AudioEngine {
     }
 
     fun setRate(rate: Float) = runOnMain {
-        val safe = if (rate.isFinite() && rate > 0f) rate else 1f
-        player?.playbackParameters = PlaybackParameters(safe)
+        val safe = if (rate.isFinite()) rate.coerceIn(0.25f, 4f) else 1f
+        // pitch 固定 1.0：Media3 用 Sonic 实时时间伸缩，不改源文件、不重编码，也不让快放变尖/慢放变沉。
+        player?.playbackParameters = PlaybackParameters(safe, 1f)
     }
 
     fun setVolume(volume: Float) = runOnMain {
         if (!volume.isFinite()) return@runOnMain
-        player?.volume = volume.coerceIn(0f, 1f)
+        outputVolume = volume.coerceIn(0f, 1f)
+        player?.let(::applyFadeVolume)
+    }
+
+    fun setFadeDuration(seconds: Double) = setFadeDurations(seconds, seconds)
+
+    private fun fadeMillis(seconds: Double): Long =
+        if (seconds.isFinite()) {
+            (seconds * 1000.0).toLong().coerceIn(0L, MAX_FADE_DURATION_MS)
+        } else {
+            0L
+        }
+
+    fun setFadeDurations(fadeInSeconds: Double, fadeOutSeconds: Double) = runOnMain {
+        fadeInDurationMs = fadeMillis(fadeInSeconds)
+        fadeOutDurationMs = fadeMillis(fadeOutSeconds)
+        player?.let {
+            applyFadeVolume(it)
+            if (it.isPlaying) startFadeTicking()
+        }
+    }
+
+    fun setFadeCurve(curve: String) = runOnMain {
+        fadeCurve = FadeCurve.fromSetting(curve)
+        player?.let(::applyFadeVolume)
     }
 
     fun setMixWithOthers(enabled: Boolean) = runOnMain {
@@ -744,7 +779,9 @@ object AudioEngine {
 
     fun release() = runOnMain {
         mainHandler.removeCallbacks(progressRunnable)
+        mainHandler.removeCallbacks(fadeRunnable)
         ticking = false
+        fadeTicking = false
         slots = emptyList()
         cancelStalePending()
         keepAliveReleasing = true
@@ -975,6 +1012,7 @@ object AudioEngine {
             emitState()
         }
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            player?.let(::applyFadeVolume)
             // 只在自然过渡(AUTO)发 onAudioEnd；主动 setAudio/setNext 不发
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
             val ended = slots.firstOrNull()
@@ -1017,6 +1055,7 @@ object AudioEngine {
             if (isPlaying) {
                 tailUntilMs = Long.MAX_VALUE
                 startTicking()
+                startFadeTicking()
                 maybeEmitStarted() // 首次出声/暂停后恢复：按 slotId 去重，仅新 load 发 started
             } else {
                 // 暂停/停止后再拖 PROGRESS_TAIL_MS，把最后位置 flush 出去，UI 不停在旧值
@@ -1034,7 +1073,10 @@ object AudioEngine {
             if (reason == Player.DISCONTINUITY_REASON_SEEK ||
                 reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
             ) {
-                player?.let { emitProgress(it) }
+                player?.let {
+                    applyFadeVolume(it)
+                    emitProgress(it)
+                }
             }
         }
         override fun onPlayerError(error: PlaybackException) {
@@ -1370,6 +1412,57 @@ object AudioEngine {
         }
     }
 
+    /**
+     * 按歌曲时间轴计算独立淡入淡出包络。两端总时长超过歌曲时按比例缩短，
+     * 避免重叠；未知总时长时仅淡入。
+     */
+    private fun applyFadeVolume(p: ExoPlayer) {
+        if (!hasFade() || p.mediaItemCount == 0) {
+            p.volume = outputVolume
+            return
+        }
+        val duration = p.duration
+        val knownDuration = duration != C.TIME_UNSET && duration > 0L
+        val totalFade = fadeInDurationMs + fadeOutDurationMs
+        val scale = if (knownDuration && totalFade > duration) {
+            duration.toDouble() / totalFade
+        } else {
+            1.0
+        }
+        val position = p.currentPosition.coerceAtLeast(0L)
+        val fadeIn = if (fadeInDurationMs > 0L) {
+            (position / (fadeInDurationMs * scale)).coerceIn(0.0, 1.0)
+        } else {
+            1.0
+        }
+        val fadeOut = if (knownDuration && fadeOutDurationMs > 0L) {
+            ((duration - position) / (fadeOutDurationMs * scale)).coerceIn(0.0, 1.0)
+        } else {
+            1.0
+        }
+        p.volume = outputVolume * fadeCurve.gain(minOf(fadeIn, fadeOut)).toFloat()
+    }
+
+    private fun hasFade(): Boolean = fadeInDurationMs > 0L || fadeOutDurationMs > 0L
+
+    private val fadeRunnable = object : Runnable {
+        override fun run() {
+            val p = player
+            if (p == null || !p.isPlaying || !hasFade()) {
+                fadeTicking = false
+                return
+            }
+            applyFadeVolume(p)
+            mainHandler.postDelayed(this, FADE_FRAME_MS)
+        }
+    }
+
+    private fun startFadeTicking() {
+        if (fadeTicking || !hasFade()) return
+        fadeTicking = true
+        mainHandler.post(fadeRunnable)
+    }
+
     /** 只在未跑时启动，避免重复排队。 */
     private fun startTicking() {
         if (ticking) return
@@ -1415,6 +1508,8 @@ object AudioEngine {
     private const val DEFAULT_PROGRESS_MS = 500L
     private const val MIN_PROGRESS_MS = 100L
     private const val PROGRESS_TAIL_MS = 1000L
+    private const val FADE_FRAME_MS = 20L
+    private const val MAX_FADE_DURATION_MS = 300_000L
     private const val RESOLVE_TIMEOUT_MS = 25_000L
     /** 播放字节缓存目录（cacheDir 下）；改名即让旧缓存整体失效，旧名记进 LEGACY_AUDIO_CACHE_DIR 以便清理 */
     private const val AUDIO_CACHE_DIR = "audio-v2"

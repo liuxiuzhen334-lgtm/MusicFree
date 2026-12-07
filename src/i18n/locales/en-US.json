@@ -1655,6 +1655,13 @@
         "testFailed": "Connection failed: {reason}. You can still save these settings; MusicFree will try to connect again when WebDAV is used",
         "testTimedOut": "Connection timed out: the server never responded. Check the address, port, and network, then try again. You can still save these settings"
     },
+    "playbackRatePicker": {
+        "custom": "Custom…",
+        "customTitle": "Custom playback speed",
+        "customMessage": "Enter a speed from {min}× to {max}×, with up to two decimal places.",
+        "customPlaceholder": "For example, 1.1",
+        "customInvalid": "Enter a valid speed from {min}× to {max}×"
+    },
     "settings": {
         "title": "Settings",
         "a11y": {
@@ -1669,6 +1676,24 @@
             "section": "Playback",
             "autoPlayWhenAppStart": "Resume playback on launch",
             "mixWithOthers": "Allow playback with other apps",
+            "fadeDuration": "Song fade in and out",
+            "fadeIn": "Fade-in duration",
+            "fadeOut": "Fade-out duration",
+            "fadeInHint": "Gradually increases volume at the start; 0 disables fade-in",
+            "fadeOutHint": "Gradually decreases volume at the end; 0 disables fade-out",
+            "fadeDurationHint": "Smoothly adjusts volume at the start and end of each song; 0 seconds turns it off",
+            "fadeCurve": {
+                "label": "Fade curve",
+                "hint": "Applies to both ends; gentle and strong reduce mid-fade volume",
+                "linear": "Linear (original)",
+                "gentle": "Gentle",
+                "strong": "Strong"
+            },
+            "fadeDurationValue": "{value} sec",
+            "fadeDurationTitle": "Fade duration",
+            "fadeDurationMessage": "Enter 0–300 seconds, with up to one decimal place. Enter 0 to turn it off.",
+            "fadeDurationPlaceholder": "For example, 3",
+            "fadeDurationInvalid": "Enter a valid duration from 0 to 300 seconds",
             "clickMusicInSearch": "Tapping a song in search results",
             "clickMusicInSearchOption": {
                 "playMusic": "Play that song",
@@ -1729,6 +1754,19 @@
         },
         "interface": {
             "section": "Interface",
+            "fontSize": "App font size",
+            "fontSizeOption": {
+                "small": "Small",
+                "standard": "Standard",
+                "large": "Large",
+                "xlarge": "Extra large"
+            },
+            "displayMode": "Appearance mode",
+            "displayModeOption": {
+                "system": "Follow system",
+                "light": "Light",
+                "dark": "Dark"
+            },
             "defaultView": "Default view on the now playing page",
             "defaultViewOption": {
                 "cover": "Cover",

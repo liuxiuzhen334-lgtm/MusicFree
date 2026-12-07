@@ -8,6 +8,7 @@ import {
 import { useOnSubstrate } from '@/components/layout/SubstrateScope';
 import {
     useColors,
+    useFontScale,
     useTextShadow,
     fontSize,
     fontWeight,
@@ -51,6 +52,7 @@ export function Text({
     ...rest
 }: TextProps) {
     const colors = useColors();
+    const scale = useFontScale();
     // 背景图上对比度不足时由主题给出兜底阴影；不改文字色，够对比时为 undefined
     // 只在坐于页面基底的子树生效：弹窗与沉浸播放页有自己的实色面，加阴影只是脏污
     const onSubstrate = useOnSubstrate();
@@ -58,10 +60,10 @@ export function Text({
     const tokenStyle = {
         ...(onSubstrate ? textShadow : undefined),
         color: colors[color],
-        fontSize: fontSize[size],
+        fontSize: fontSize[size] * scale,
         fontWeight: fontWeight[weight],
         lineHeight: lineHeight
-            ? fontSize[size] * lineHeightMultiplier[lineHeight]
+            ? fontSize[size] * scale * lineHeightMultiplier[lineHeight]
             : undefined,
         includeFontPadding: false,
         textAlignVertical: 'center' as const,

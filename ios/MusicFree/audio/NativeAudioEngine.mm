@@ -152,6 +152,19 @@ RCT_EXPORT_MODULE()
 - (void)setVolume:(double)volume resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
     [[self engine] setVolume:volume]; resolve(nil);
 }
+- (void)setFadeDuration:(double)seconds resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    // 当前产品入口仅在 Android 展示；保留 iOS 桥契约，避免 codegen 接口不完整。
+    resolve(nil);
+}
+
+- (void)setFadeDurations:(double)fadeInSeconds fadeOutSeconds:(double)fadeOutSeconds resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    // Android 专用功能；与原淡入淡出桥保持一致。
+    resolve(nil);
+}
+
+- (void)setFadeCurve:(NSString *)curve resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject {
+    resolve(nil);
+}
 
 - (void)setMixWithOthers:(BOOL)enabled {
     [[self engine] setMixWithOthers:enabled];

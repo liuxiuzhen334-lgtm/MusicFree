@@ -1053,6 +1053,7 @@ object DownloadEngine {
             "audio/flac", "audio/x-flac" -> return "flac"
             "audio/ogg", "application/ogg" -> return "ogg"
             "audio/wav", "audio/x-wav" -> return "wav"
+            "audio/webm", "video/webm", "application/webm" -> return "webm"
         }
         val suffix = url.substringBefore('?').substringBefore('#').substringAfterLast('.', "")
             .lowercase()

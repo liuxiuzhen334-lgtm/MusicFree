@@ -1,7 +1,12 @@
+import { Platform } from 'react-native';
+
+import { showToast } from '@/components/overlay';
 import { Section } from '@/components/ui/Section';
+import { config, useConfig } from '@/core/config';
 import { useT } from '@/i18n';
 import { useEqualizerSummary } from '@/widgets/hooks/useEqualizerSummary';
 import { showEqualizerPanel } from '@/widgets/overlays/EqualizerPanel';
+import { showTextPromptPanel } from '@/widgets/overlays/TextPromptPanel';
 
 import { ActionRow, ChoiceRow, SwitchRow } from './SettingRows';
 
@@ -26,6 +31,47 @@ const QUALITY_ORDER: readonly QualityKey[] = [
 export function PlaybackSection() {
     const t = useT();
     const equalizerSummary = useEqualizerSummary();
+    const legacyFade = useConfig('basic.fadeDurationSeconds') ?? 0;
+    const fadeIn = useConfig('basic.fadeInSeconds') ?? legacyFade;
+    const fadeOut = useConfig('basic.fadeOutSeconds') ?? legacyFade;
+    const changeFadeDuration = async (edge: 'in' | 'out') => {
+        const seconds = await showTextPromptPanel<number>({
+            title: t(
+                edge === 'in'
+                    ? 'settings.playback.fadeIn'
+                    : 'settings.playback.fadeOut',
+            ),
+            message: t('settings.playback.fadeDurationMessage'),
+            placeholder: t('settings.playback.fadeDurationPlaceholder'),
+            inputMode: 'decimal',
+            defaultValue: String(edge === 'in' ? fadeIn : fadeOut),
+            selectTextOnFocus: true,
+            onSubmit: async value => {
+                const parsed = Number(value.trim());
+                if (
+                    !value.trim() ||
+                    !Number.isFinite(parsed) ||
+                    parsed < 0 ||
+                    parsed > 300
+                ) {
+                    showToast(t('settings.playback.fadeDurationInvalid'), {
+                        type: 'error',
+                    });
+                    return { ok: false };
+                }
+                return {
+                    ok: true,
+                    result: Math.round(parsed * 10) / 10,
+                };
+            },
+        });
+        if (seconds !== undefined) {
+            config.set(
+                edge === 'in' ? 'basic.fadeInSeconds' : 'basic.fadeOutSeconds',
+                seconds,
+            );
+        }
+    };
     return (
         <Section title={t('settings.playback.section')}>
             <SwitchRow
@@ -36,6 +82,49 @@ export function PlaybackSection() {
                 configKey="basic.notInterrupt"
                 label={t('settings.playback.mixWithOthers')}
             />
+            {Platform.OS === 'android' ? (
+                <>
+                    <ActionRow
+                        label={t('settings.playback.fadeIn')}
+                        description={t('settings.playback.fadeInHint')}
+                        value={t('settings.playback.fadeDurationValue', {
+                            value: fadeIn,
+                        })}
+                        onPress={() => {
+                            changeFadeDuration('in').catch(() => undefined);
+                        }}
+                    />
+                    <ActionRow
+                        label={t('settings.playback.fadeOut')}
+                        description={t('settings.playback.fadeOutHint')}
+                        value={t('settings.playback.fadeDurationValue', {
+                            value: fadeOut,
+                        })}
+                        onPress={() => {
+                            changeFadeDuration('out').catch(() => undefined);
+                        }}
+                    />
+                    <ChoiceRow
+                        configKey="basic.fadeCurve"
+                        label={t('settings.playback.fadeCurve.label')}
+                        description={t('settings.playback.fadeCurve.hint')}
+                        options={[
+                            {
+                                value: 'linear',
+                                label: t('settings.playback.fadeCurve.linear'),
+                            },
+                            {
+                                value: 'gentle',
+                                label: t('settings.playback.fadeCurve.gentle'),
+                            },
+                            {
+                                value: 'strong',
+                                label: t('settings.playback.fadeCurve.strong'),
+                            },
+                        ]}
+                    />
+                </>
+            ) : null}
             <ChoiceRow
                 configKey="basic.clickMusicInSearch"
                 label={t('settings.playback.clickMusicInSearch')}

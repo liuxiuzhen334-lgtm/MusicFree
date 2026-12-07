@@ -110,6 +110,10 @@ const AUDIO_EXTENSIONS: readonly string[] = [
     'ape',
     'wma',
     'opus',
+    // Media3 的 Matroska extractor 支持 WebM / Matroska 音频容器
+    'webm',
+    'weba',
+    'mka',
 ];
 /** 每批经进度事件回传的条数 */
 const SCAN_BATCH_SIZE = 100;

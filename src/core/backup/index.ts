@@ -196,11 +196,16 @@ const SETTINGS_WHITELIST: readonly Exclude<
     ConfigKey,
     `webdav.${string}` | 'basic.downloadPath'
 >[] = [
+    'app.fontSize',
     'basic.autoUpdatePlugin',
     'basic.notCheckPluginVersion',
     'plugin.ignoreAppVersion',
     'basic.useCelluarNetworkPlay',
     'basic.autoPlayWhenAppStart',
+    'basic.fadeDurationSeconds',
+    'basic.fadeInSeconds',
+    'basic.fadeOutSeconds',
+    'basic.fadeCurve',
     'basic.autoStopWhenError',
     'basic.defaultPlayQuality',
     'basic.playQualityOrder',

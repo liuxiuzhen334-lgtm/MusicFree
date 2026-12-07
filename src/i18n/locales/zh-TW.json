@@ -1521,6 +1521,13 @@
         "testFailed": "連線失敗：{reason}。仍可儲存設定，使用 WebDAV 時將再次嘗試連線",
         "testTimedOut": "連線逾時：伺服器一直沒有回應，檢查網址、通訊埠與網路後再試。仍可儲存設定"
     },
+    "playbackRatePicker": {
+        "custom": "自訂…",
+        "customTitle": "自訂播放速率",
+        "customMessage": "輸入 {min}–{max} 之間的倍速，最多保留兩位小數。",
+        "customPlaceholder": "例如 1.1",
+        "customInvalid": "請輸入 {min}–{max} 之間的有效倍速"
+    },
     "settings": {
         "title": "設定",
         "a11y": {
@@ -1535,6 +1542,24 @@
             "section": "播放",
             "autoPlayWhenAppStart": "啟動時自動續播",
             "mixWithOthers": "允許與其他應用同時播放",
+            "fadeDuration": "歌曲淡入淡出",
+            "fadeIn": "淡入時長",
+            "fadeOut": "淡出時長",
+            "fadeInHint": "歌曲開頭逐漸提高音量；0 秒關閉淡入",
+            "fadeOutHint": "歌曲結尾逐漸降低音量；0 秒關閉淡出",
+            "fadeDurationHint": "每首歌曲開頭與結尾平滑調整音量；0 秒為關閉",
+            "fadeCurve": {
+                "label": "淡入淡出曲線",
+                "hint": "兩端共用曲線；柔和、明顯模式的中段音量較低",
+                "linear": "線性（原效果）",
+                "gentle": "柔和",
+                "strong": "明顯"
+            },
+            "fadeDurationValue": "{value} 秒",
+            "fadeDurationTitle": "淡入淡出時長",
+            "fadeDurationMessage": "輸入 0–300 秒，可保留一位小數；0 為關閉。",
+            "fadeDurationPlaceholder": "例如 3",
+            "fadeDurationInvalid": "請輸入 0–300 之間的有效秒數",
             "clickMusicInSearch": "點擊搜尋結果中的單曲時",
             "clickMusicInSearchOption": {
                 "playMusic": "播放該曲",
@@ -1594,6 +1619,19 @@
         },
         "interface": {
             "section": "介面",
+            "fontSize": "全域字體大小",
+            "fontSizeOption": {
+                "small": "小",
+                "standard": "標準",
+                "large": "大",
+                "xlarge": "特大"
+            },
+            "displayMode": "外觀模式",
+            "displayModeOption": {
+                "system": "跟隨系統",
+                "light": "白天模式",
+                "dark": "夜間模式"
+            },
             "defaultView": "播放頁預設顯示",
             "defaultViewOption": {
                 "cover": "封面",

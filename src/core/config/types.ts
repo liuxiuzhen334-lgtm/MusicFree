@@ -22,6 +22,8 @@ import type { FloatingLyricMode, QualityKey } from '@/types';
 export interface ConfigSchema {
     /** 界面语言；未设 = 跟随 i18n 默认（zh-CN） */
     'app.language': Locale;
+    /** 全局界面字号档位；只缩放应用内文字，不改系统设置 */
+    'app.fontSize': 'small' | 'standard' | 'large' | 'xlarge';
     /** 插件订阅源列表（干净数组存储；读时兼容 legacy 双重编码字符串，见 core/plugin getSubscriptions） */
     'plugin.subscribeUrl': { name: string; url: string }[];
     /** 允许旧版本插件覆盖新版本插件（关 = 已装版本更新时拒装）；legacy 冻结键，其原意即此 */
@@ -35,6 +37,12 @@ export interface ConfigSchema {
     /** 播放：App 启动时自动续播上次曲目 */
     'basic.autoPlayWhenAppStart': boolean;
     'basic.notInterrupt': boolean;
+    /** 播放：每首歌曲开头与结尾的淡入淡出时长（秒；0=关闭） */
+    'basic.fadeDurationSeconds': number;
+    // 未设时沿用旧的共用时长；显式 0 表示关闭该端。
+    'basic.fadeInSeconds': number;
+    'basic.fadeOutSeconds': number;
+    'basic.fadeCurve': 'linear' | 'gentle' | 'strong';
     /** 播放：播放失败时自动停止（关则自动跳下一首） */
     'basic.autoStopWhenError': boolean;
     /** 播放：默认播放音质 */
@@ -178,12 +186,15 @@ export interface IConfig {
  * 无合理默认的项（如 plugin.subscribeUrl）不列，读时回 undefined
  */
 export const configDefaults: Partial<ConfigSchema> = {
+    'app.fontSize': 'standard',
     'basic.autoUpdatePlugin': false,
     'basic.notCheckPluginVersion': false,
     'plugin.ignoreAppVersion': false,
     'basic.useCelluarNetworkPlay': false,
     'basic.autoPlayWhenAppStart': false,
     'basic.notInterrupt': false,
+    'basic.fadeDurationSeconds': 0,
+    'basic.fadeCurve': 'linear',
     'basic.autoStopWhenError': false,
     'basic.defaultPlayQuality': 'standard',
     'basic.playQualityOrder': 'asc',
@@ -235,6 +246,7 @@ const isUnitInterval = numberInRange(0, 1);
  */
 export const configRules = {
     'app.language': oneOf('zh-CN', 'zh-TW', 'en-US'),
+    'app.fontSize': oneOf('small', 'standard', 'large', 'xlarge'),
     'plugin.subscribeUrl': (
         value: unknown,
     ): value is ConfigSchema['plugin.subscribeUrl'] =>
@@ -251,6 +263,10 @@ export const configRules = {
     'basic.useCelluarNetworkPlay': isBoolean,
     'basic.autoPlayWhenAppStart': isBoolean,
     'basic.notInterrupt': isBoolean,
+    'basic.fadeDurationSeconds': numberInRange(0, 300),
+    'basic.fadeInSeconds': numberInRange(0, 300),
+    'basic.fadeOutSeconds': numberInRange(0, 300),
+    'basic.fadeCurve': oneOf('linear', 'gentle', 'strong'),
     'basic.autoStopWhenError': isBoolean,
     'basic.defaultPlayQuality': isQualityKey,
     'basic.playQualityOrder': oneOf('asc', 'desc'),

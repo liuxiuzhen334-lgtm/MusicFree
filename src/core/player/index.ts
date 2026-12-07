@@ -162,6 +162,31 @@ export class Player implements IPlayer {
                 ? { maxCacheBytes }
                 : {}),
         });
+        const syncFadeDuration = () => {
+            const legacy = this.#config.get('basic.fadeDurationSeconds') ?? 0;
+            audioEngine
+                .setFadeDurations(
+                    this.#config.get('basic.fadeInSeconds') ?? legacy,
+                    this.#config.get('basic.fadeOutSeconds') ?? legacy,
+                )
+                .catch(() => undefined);
+        };
+        this.#config.subscribe(
+            [
+                'basic.fadeDurationSeconds',
+                'basic.fadeInSeconds',
+                'basic.fadeOutSeconds',
+            ],
+            syncFadeDuration,
+        );
+        syncFadeDuration();
+        const syncFadeCurve = () => {
+            audioEngine
+                .setFadeCurve(this.#config.get('basic.fadeCurve') ?? 'linear')
+                .catch(() => undefined);
+        };
+        this.#config.subscribe(['basic.fadeCurve'], syncFadeCurve);
+        syncFadeCurve();
         // 订阅先于 hydrate：反过来的话，「读完到装上」之间被别处（设置页 / 备份恢复）改掉就收不到，
         // 会一直用旧音质直到下次再改或重启。两步都排在会话恢复之前，恢复抛错也不影响音质就位
         this.#config.subscribe(['basic.defaultPlayQuality'], () => {
@@ -458,10 +483,12 @@ export class Player implements IPlayer {
 
     async setPlaybackRate(rate: number): Promise<void> {
         await this.setup();
-        this.#playbackRate = rate;
-        publishPlaybackRate(rate);
-        this.#session.savePlaybackRate(rate);
-        await this.#slots.setRate(rate);
+        const safeRate =
+            Number.isFinite(rate) && rate >= 0.25 && rate <= 4 ? rate : 1;
+        this.#playbackRate = safeRate;
+        publishPlaybackRate(safeRate);
+        this.#session.savePlaybackRate(safeRate);
+        await this.#slots.setRate(safeRate);
     }
 
     // —— 查询 ——

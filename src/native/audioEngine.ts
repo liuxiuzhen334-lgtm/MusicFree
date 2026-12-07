@@ -225,6 +225,13 @@ export const audioEngine = {
     setRate: (rate: number): Promise<void> => Native.setRate(rate),
     getRate: (): Promise<number> => Native.getRate(),
     setVolume: (volume: number): Promise<void> => Native.setVolume(volume),
+    setFadeDuration: (seconds: number): Promise<void> =>
+        Native.setFadeDuration(seconds),
+    setFadeDurations: (
+        fadeInSeconds: number,
+        fadeOutSeconds: number,
+    ): Promise<void> => Native.setFadeDurations(fadeInSeconds, fadeOutSeconds),
+    setFadeCurve: (curve: string): Promise<void> => Native.setFadeCurve(curve),
     setMixWithOthers: (enabled: boolean): void =>
         Native.setMixWithOthers(enabled),
     getProgress: (): Promise<Progress> => Native.getProgress(),

@@ -6,7 +6,7 @@ import java.io.RandomAccessFile
 /**
  * 容器嗅探（A2）：读取音频文件头的 magic bytes，识别真实容器并映射到扩展名
  *
- * 覆盖本地库允许的音频格式：mp3 / flac / m4a / aac / wav / ogg / opus / ape / wma。
+ * 覆盖本地库允许的音频格式：mp3 / flac / m4a / aac / wav / ogg / opus / ape / wma / webm。
  * 含前置 ID3v2 时按 mp3 回退
  *
  * 结果是三态而非「扩展名 / null」两态，因为「认不出」与「这根本不是音频」要区别对待：
@@ -88,6 +88,8 @@ object ContainerSniffer {
     private fun detectContainer(b: ByteArray): String? {
         if (b.size < 4) return null
 
+        // EBML header：WebM / Matroska。下载侧统一保存为 webm，Media3 按内容解析音频轨。
+        if (matchAt(b, 0, 0x1A, 0x45, 0xDF, 0xA3)) return "webm"
         if (matchAt(b, 0, 0x66, 0x4C, 0x61, 0x43)) return "flac" // "fLaC"
         if (matchAt(b, 0, 0x4F, 0x67, 0x67, 0x53)) { // "OggS"
             return if (containsAscii(b, "OpusHead")) "opus" else "ogg"

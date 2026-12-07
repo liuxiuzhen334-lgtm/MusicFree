@@ -3,6 +3,7 @@ export { useBackgroundLayer } from './useBackgroundLayer';
 export { useHasBackgroundLayer } from './useHasBackgroundLayer';
 export { usePageFade, type PageFade } from './usePageFade';
 export { useTextShadow } from './useTextShadow';
+export { fontScaleAtom, setFontScale, useFontScale } from './fontScale';
 export {
     activePackAtom,
     backgroundLayerAtom,

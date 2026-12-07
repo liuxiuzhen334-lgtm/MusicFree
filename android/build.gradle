@@ -29,3 +29,18 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+
+// Align native library toolchains on Windows: older SDK CMake bundles contain
+// Ninja 1.10.x, which rejects long prefab header paths even with LongPathsEnabled.
+if (System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
+    subprojects { p ->
+        p.plugins.withId("com.android.library") {
+            p.extensions.getByName("androidComponents").finalizeDsl { dsl ->
+                if (dsl.externalNativeBuild.cmake.path != null) {
+                    dsl.externalNativeBuild.cmake.version = rootProject.ext.cmakeVersion
+                }
+            }
+        }
+    }
+}

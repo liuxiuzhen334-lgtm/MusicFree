@@ -630,6 +630,7 @@ describe('全盘扫描的存储卷根', () => {
         mockNativeStartScan.mock.calls.at(-1)?.[0] as {
             legacyTagCharset: string;
             knownFingerprintsJson: string;
+            extensions: string[];
         };
 
     /*
@@ -644,6 +645,18 @@ describe('全盘扫描的存储卷根', () => {
         await flushScanLaunch();
         // deps.getLocale 固定 zh-CN
         expect(optionsOf().legacyTagCharset).toBe('GBK');
+    });
+
+    it('扫描参数包含 WebM 与 Matroska 音频扩展名', async () => {
+        withStore({ scanSettings: { mode: 'all' } });
+        mockGetStorageVolumes.mockResolvedValue([VOLUME.primary]);
+        const localMusic = new LocalMusic(deps);
+        localMusic.startScan();
+        await flushScanLaunch();
+
+        expect(optionsOf().extensions).toEqual(
+            expect.arrayContaining(['webm', 'weba', 'mka']),
+        );
     });
 
     /*

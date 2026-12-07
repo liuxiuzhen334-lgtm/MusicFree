@@ -31,6 +31,7 @@ import {
 } from './floatingLyricHandlers';
 import { restoreLocale } from './locale';
 import { activateTheme } from './theme';
+import { activateTypography } from './typography';
 
 import type { PlayerErrorCode } from '@/core/player';
 import type { PlainKey } from '@/i18n';
@@ -49,6 +50,7 @@ export async function bootstrap(): Promise<void> {
     installErrorHandlers();
     // 首个 await 前同步恢复主题并建立订阅，避免首屏先画默认主题；文件对账由内部后台启动
     activateTheme();
+    activateTypography();
     captureDeepLinks();
     // 定时关闭：只注册内存订阅（不依赖 player.setup），故紧跟装配——
     // 首个 await 后用户已可能触发定时，此时订阅必须已建立，否则等待态无人收口

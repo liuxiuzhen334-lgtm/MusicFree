@@ -1521,6 +1521,13 @@
         "testFailed": "连接失败：{reason}。仍可保存配置，使用 WebDAV 时将再次尝试连接",
         "testTimedOut": "连接超时：服务器一直没有响应，检查地址、端口与网络后再试。仍可保存配置"
     },
+    "playbackRatePicker": {
+        "custom": "自定义…",
+        "customTitle": "自定义播放速率",
+        "customMessage": "输入 {min}–{max} 之间的倍速，最多保留两位小数。",
+        "customPlaceholder": "例如 1.1",
+        "customInvalid": "请输入 {min}–{max} 之间的有效倍速"
+    },
     "settings": {
         "title": "设置",
         "a11y": {
@@ -1535,6 +1542,24 @@
             "section": "播放",
             "autoPlayWhenAppStart": "启动时自动续播",
             "mixWithOthers": "允许与其他应用同时播放",
+            "fadeDuration": "歌曲淡入淡出",
+            "fadeIn": "淡入时长",
+            "fadeOut": "淡出时长",
+            "fadeInHint": "歌曲开头逐渐提高音量；0 秒关闭淡入",
+            "fadeOutHint": "歌曲结尾逐渐降低音量；0 秒关闭淡出",
+            "fadeDurationHint": "每首歌曲开头与结尾平滑调整音量；0 秒为关闭",
+            "fadeCurve": {
+                "label": "淡入淡出曲线",
+                "hint": "两端共用曲线；柔和、明显模式的中段音量更低",
+                "linear": "线性（原效果）",
+                "gentle": "柔和",
+                "strong": "明显"
+            },
+            "fadeDurationValue": "{value} 秒",
+            "fadeDurationTitle": "淡入淡出时长",
+            "fadeDurationMessage": "输入 0–300 秒，可保留一位小数；0 为关闭。",
+            "fadeDurationPlaceholder": "例如 3",
+            "fadeDurationInvalid": "请输入 0–300 之间的有效秒数",
             "clickMusicInSearch": "点击搜索结果中的单曲时",
             "clickMusicInSearchOption": {
                 "playMusic": "播放该曲",
@@ -1594,6 +1619,19 @@
         },
         "interface": {
             "section": "界面",
+            "fontSize": "全局字体大小",
+            "fontSizeOption": {
+                "small": "小",
+                "standard": "标准",
+                "large": "大",
+                "xlarge": "特大"
+            },
+            "displayMode": "外观模式",
+            "displayModeOption": {
+                "system": "跟随系统",
+                "light": "白天模式",
+                "dark": "夜间模式"
+            },
             "defaultView": "播放页默认显示",
             "defaultViewOption": {
                 "cover": "封面",

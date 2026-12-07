@@ -10,6 +10,10 @@ jest.mock('@/native/audioEngine', () => ({
         getCacheSize: () => mockGetCacheSize(),
         clearCache: () => mockClearCache(),
         setMixWithOthers: (enabled: boolean) => mockSetMixWithOthers(enabled),
+        setFadeDuration: jest.fn(async () => undefined),
+        setFadeCurve: (curve: string) => mockSetFadeCurve(curve),
+        setFadeDurations: (fadeIn: number, fadeOut: number) =>
+            mockSetFadeDurations(fadeIn, fadeOut),
     },
     isPlaybackActive: () => false,
     PlaybackState: { Idle: 'idle', Playing: 'playing', Paused: 'paused' },
@@ -35,6 +39,10 @@ const mockSlotPlay = jest.fn<Promise<void>, [unknown, unknown?]>(
 const mockGetCacheSize = jest.fn(async () => 0);
 const mockClearCache = jest.fn(async () => undefined);
 const mockSetMixWithOthers = jest.fn();
+const mockSetFadeCurve = jest.fn(async (_curve: string) => undefined);
+const mockSetFadeDurations = jest.fn(
+    async (_fadeIn: number, _fadeOut: number) => undefined,
+);
 /** 下发原生元数据的口，用例据此断言「哪些字段到了原生」 */
 const mockSlotUpdateMeta = jest.fn(async (_item: unknown) => undefined);
 
@@ -163,6 +171,26 @@ beforeEach(() => {
     mockSlotSetup.mockImplementation(async () => undefined);
     mockGetCacheSize.mockResolvedValue(0);
     mockClearCache.mockResolvedValue(undefined);
+});
+
+describe('独立淡入淡出', () => {
+    it('兼容旧时长、独立修改并保留显式关闭', async () => {
+        const { player, config } = makePlayer({
+            'basic.fadeDurationSeconds': 12.5,
+        });
+        await player.setup();
+        expect(mockSetFadeDurations).toHaveBeenLastCalledWith(12.5, 12.5);
+        config.set('basic.fadeInSeconds', 0);
+        expect(mockSetFadeDurations).toHaveBeenLastCalledWith(0, 12.5);
+        config.set('basic.fadeOutSeconds', 300);
+        expect(mockSetFadeDurations).toHaveBeenLastCalledWith(0, 300);
+        expect(mockSetFadeCurve).toHaveBeenLastCalledWith('linear');
+        config.set('basic.fadeCurve', 'gentle');
+        expect(mockSetFadeCurve).toHaveBeenLastCalledWith('gentle');
+        config.set('basic.fadeCurve', 'strong');
+        expect(mockSetFadeCurve).toHaveBeenLastCalledWith('strong');
+        expect(mockSetFadeDurations).toHaveBeenLastCalledWith(0, 300);
+    });
 });
 
 describe('单次播放来源', () => {
