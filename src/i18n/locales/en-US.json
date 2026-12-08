@@ -1289,7 +1289,7 @@
         }
     },
     "appUpdateDialog": {
-        "title": "Version {version} is available",
+        "title": "Custom version {version} is available",
         "noDetails": "No release notes are available for this update",
         "skipVersion": "Skip this version",
         "otherDownloads": "Other links",

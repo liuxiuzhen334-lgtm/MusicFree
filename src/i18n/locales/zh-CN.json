@@ -1234,7 +1234,7 @@
         }
     },
     "appUpdateDialog": {
-        "title": "发现新版本 {version}",
+        "title": "发现定制版更新 {version}",
         "noDetails": "本次更新暂无详细说明",
         "skipVersion": "跳过此版本",
         "otherDownloads": "备用地址",
