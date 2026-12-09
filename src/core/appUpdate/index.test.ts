@@ -5,7 +5,7 @@
  */
 import axios from 'axios';
 
-import { AppUpdate } from '.';
+import { AppUpdate, changeLogFor, splitChangeLogTag } from '.';
 
 const mockStorageCells = new Map<string, unknown>();
 const mockGetOrCreateMMKV = jest.fn((_id: string) => ({}));
@@ -46,11 +46,11 @@ jest.mock('axios', () => ({
 }));
 
 // 本机版本固定，让比对结果只取决于清单
-jest.mock('@/infra/device', () => ({ appVersion: '1.0.0' }));
+jest.mock('@/infra/device', () => ({ appVersion: '1.0.0-custom.1' }));
 
 const mockedGet = axios.get as jest.MockedFunction<typeof axios.get>;
 
-const HOSTS = ['gitee.com', 'raw.githubusercontent.com', 'cdn.jsdelivr.net'];
+const HOSTS = ['github.com', 'raw.githubusercontent.com', 'cdn.jsdelivr.net'];
 
 /** 按源下标给出各自的响应；给 undefined 表示该源连不上 */
 function respondEach(dataByIndex: readonly unknown[]): void {
@@ -69,11 +69,18 @@ function respondAll(data: unknown): void {
     respondEach([data, data, data]);
 }
 
-const validRelease = {
-    version: '2.0.0',
+const downloadFor = (version: string) =>
+    'https://github.com/liuxiuzhen334-lgtm/MusicFree/releases/download/custom-v' +
+    version +
+    '/MusicFree-' +
+    version +
+    '-universal-release.apk';
+const releaseFor = (version: string) => ({
+    version,
     changeLog: ['修了一堆东西'],
-    download: ['https://example.com/app.apk'],
-};
+    download: [downloadFor(version)],
+});
+const validRelease = releaseFor('2.0.0-custom.1');
 
 /** 恶意样本：正是要被协议白名单挡住的东西 */
 // eslint-disable-next-line no-script-url
@@ -95,28 +102,35 @@ describe('AppUpdate 跳过版本', () => {
         expect(mockGetOrCreateMMKV).toHaveBeenCalledWith('App.PersistStatus');
     });
 
-    it('沿用 legacy app.skipVersion，并跳过该版本及更低版本', () => {
-        mockStorageCells.set('app.skipVersion', '2.0.0');
+    it('定制版独立记录跳过版本，并跳过该版本及更低版本', () => {
+        mockStorageCells.set('app.custom.skipVersion', '2.0.0-custom.1');
         const update = new AppUpdate();
 
-        expect(update.isVersionSkipped('2.0.0')).toBe(true);
-        expect(update.isVersionSkipped('1.9.0')).toBe(true);
-        expect(update.isVersionSkipped('2.1.0')).toBe(false);
+        expect(update.isVersionSkipped('2.0.0-custom.1')).toBe(true);
+        expect(update.isVersionSkipped('1.9.0-custom.1')).toBe(true);
+        expect(update.isVersionSkipped('2.1.0-custom.1')).toBe(false);
+    });
+
+    it('忽略官方渠道已跳过的版本', () => {
+        mockStorageCells.set('app.skipVersion', '99.0.0');
+        expect(new AppUpdate().isVersionSkipped('2.0.0-custom.1')).toBe(false);
     });
 
     it('可设置并清除跳过版本', () => {
         const update = new AppUpdate();
 
-        update.setVersionSkipped('2.0.0', true);
-        expect(mockStorageCells.get('app.skipVersion')).toBe('2.0.0');
+        update.setVersionSkipped('2.0.0-custom.1', true);
+        expect(mockStorageCells.get('app.custom.skipVersion')).toBe(
+            '2.0.0-custom.1',
+        );
 
-        update.setVersionSkipped('2.0.0', false);
-        expect(mockStorageCells.has('app.skipVersion')).toBe(false);
+        update.setVersionSkipped('2.0.0-custom.1', false);
+        expect(mockStorageCells.has('app.custom.skipVersion')).toBe(false);
     });
 
     it('忽略损坏的持久值', () => {
-        mockStorageCells.set('app.skipVersion', 'not-a-version');
-        expect(new AppUpdate().isVersionSkipped('2.0.0')).toBe(false);
+        mockStorageCells.set('app.custom.skipVersion', 'not-a-version');
+        expect(new AppUpdate().isVersionSkipped('2.0.0-custom.1')).toBe(false);
     });
 });
 
@@ -126,7 +140,7 @@ describe('AppUpdate.check', () => {
     it('未满 24 小时时 checkIfDue 不发请求', async () => {
         const now = 2_000_000_000_000;
         jest.spyOn(Date, 'now').mockReturnValue(now);
-        mockStorageCells.set('app.lastUpdateCheckAt', now - DAY_MS + 1);
+        mockStorageCells.set('app.custom.lastUpdateCheckAt', now - DAY_MS + 1);
         respondAll(validRelease);
 
         await expect(new AppUpdate().checkIfDue()).resolves.toBeUndefined();
@@ -138,14 +152,14 @@ describe('AppUpdate.check', () => {
     it('满 24 小时时 checkIfDue 发起检查并刷新时间', async () => {
         const now = 2_000_000_000_000;
         jest.spyOn(Date, 'now').mockReturnValue(now);
-        mockStorageCells.set('app.lastUpdateCheckAt', now - DAY_MS);
+        mockStorageCells.set('app.custom.lastUpdateCheckAt', now - DAY_MS);
         respondAll(validRelease);
 
         await expect(new AppUpdate().checkIfDue()).resolves.toMatchObject({
             kind: 'available',
         });
         expect(mockedGet).toHaveBeenCalledTimes(HOSTS.length);
-        expect(mockStorageCells.get('app.lastUpdateCheckAt')).toBe(now);
+        expect(mockStorageCells.get('app.custom.lastUpdateCheckAt')).toBe(now);
 
         jest.restoreAllMocks();
     });
@@ -163,6 +177,19 @@ describe('AppUpdate.check', () => {
         jest.restoreAllMocks();
     });
 
+    it('不受官方渠道上次检查时间影响，只请求定制清单', async () => {
+        mockStorageCells.set('app.lastUpdateCheckAt', Date.now());
+        respondAll(validRelease);
+        await expect(new AppUpdate().checkIfDue()).resolves.toMatchObject({
+            kind: 'available',
+        });
+        expect(mockedGet.mock.calls.map(([url]) => url)).toEqual([
+            'https://github.com/liuxiuzhen334-lgtm/MusicFree/raw/refs/heads/custom-release/release/version.json',
+            'https://raw.githubusercontent.com/liuxiuzhen334-lgtm/MusicFree/custom-release/release/version.json',
+            'https://cdn.jsdelivr.net/gh/liuxiuzhen334-lgtm/MusicFree@custom-release/release/version.json',
+        ]);
+    });
+
     it('网络失败仍记录本次尝试时间', async () => {
         const now = 2_000_000_000_000;
         jest.spyOn(Date, 'now').mockReturnValue(now);
@@ -171,7 +198,7 @@ describe('AppUpdate.check', () => {
         await expect(new AppUpdate().check()).resolves.toEqual({
             kind: 'failed',
         });
-        expect(mockStorageCells.get('app.lastUpdateCheckAt')).toBe(now);
+        expect(mockStorageCells.get('app.custom.lastUpdateCheckAt')).toBe(now);
 
         jest.restoreAllMocks();
     });
@@ -179,7 +206,7 @@ describe('AppUpdate.check', () => {
     it('未来时间戳不阻止自动检查', async () => {
         const now = 2_000_000_000_000;
         jest.spyOn(Date, 'now').mockReturnValue(now);
-        mockStorageCells.set('app.lastUpdateCheckAt', now + DAY_MS);
+        mockStorageCells.set('app.custom.lastUpdateCheckAt', now + DAY_MS);
         respondAll(validRelease);
 
         await expect(new AppUpdate().checkIfDue()).resolves.toMatchObject({
@@ -218,15 +245,16 @@ describe('AppUpdate.check', () => {
         await expect(new AppUpdate().check()).resolves.toEqual({
             kind: 'available',
             release: {
-                version: '2.0.0',
+                version: '2.0.0-custom.1',
                 changeLog: ['修了一堆东西'],
-                downloadUrls: ['https://example.com/app.apk'],
+                changeLogEn: [],
+                downloadUrls: [downloadFor('2.0.0-custom.1')],
             },
         });
     });
 
     it('远端版本不高于本机时报告已最新', async () => {
-        respondAll({ ...validRelease, version: '1.0.0' });
+        respondAll(releaseFor('1.0.0-custom.1'));
         await expect(new AppUpdate().check()).resolves.toEqual({
             kind: 'upToDate',
         });
@@ -234,13 +262,13 @@ describe('AppUpdate.check', () => {
 
     it('镜像同步有先后：先答的源还是旧版时，仍取其余源里最高的那份', async () => {
         respondEach([
-            { ...validRelease, version: '1.0.0' },
-            { ...validRelease, version: '3.0.0' },
-            { ...validRelease, version: '2.0.0' },
+            releaseFor('1.0.0-custom.1'),
+            releaseFor('3.0.0-custom.1'),
+            releaseFor('2.0.0-custom.1'),
         ]);
         await expect(new AppUpdate().check()).resolves.toMatchObject({
             kind: 'available',
-            release: { version: '3.0.0' },
+            release: { version: '3.0.0-custom.1' },
         });
         expect(mockedGet).toHaveBeenCalledTimes(HOSTS.length);
     });
@@ -286,9 +314,9 @@ describe('AppUpdate.check', () => {
     });
 
     it('容忍版本号的前导 v', async () => {
-        respondAll({ ...validRelease, version: 'v2.0.0' });
+        respondAll({ ...validRelease, version: 'v2.0.0-custom.1' });
         await expect(new AppUpdate().check()).resolves.toMatchObject({
-            release: { version: '2.0.0' },
+            release: { version: '2.0.0-custom.1' },
         });
     });
 
@@ -313,6 +341,29 @@ describe('AppUpdate.check', () => {
     });
 
     describe('下载地址', () => {
+        it('拒绝官方版本、其他仓库和不匹配的版本附件', async () => {
+            for (const data of [
+                { ...validRelease, version: '99.0.0' },
+                {
+                    ...validRelease,
+                    download: [
+                        'https://github.com/maotoumao/MusicFree/releases/download/v2.0.0/app.apk',
+                    ],
+                },
+                { ...validRelease, download: [downloadFor('3.0.0-custom.1')] },
+                {
+                    ...validRelease,
+                    download: [
+                        downloadFor('2.0.0-custom.1') + '?redirect=elsewhere',
+                    ],
+                },
+            ]) {
+                respondAll(data);
+                await expect(new AppUpdate().check()).resolves.toEqual({
+                    kind: 'failed',
+                });
+            }
+        });
         it('过滤掉非 https 的地址（含明文 http）', async () => {
             respondAll({
                 ...validRelease,
@@ -320,11 +371,11 @@ describe('AppUpdate.check', () => {
                     SCRIPT_URL,
                     'intent://evil',
                     'http://example.com/plain.apk',
-                    'https://example.com/ok.apk',
+                    downloadFor('2.0.0-custom.1'),
                 ],
             });
             await expect(new AppUpdate().check()).resolves.toMatchObject({
-                release: { downloadUrls: ['https://example.com/ok.apk'] },
+                release: { downloadUrls: [downloadFor('2.0.0-custom.1')] },
             });
         });
 
@@ -345,12 +396,11 @@ describe('AppUpdate.check', () => {
             });
         });
 
-        it('地址过多时截断', async () => {
+        it('重复地址仅保留一个', async () => {
             respondAll({
                 ...validRelease,
-                download: Array.from(
-                    { length: 20 },
-                    (_, i) => `https://example.com/${i}.apk`,
+                download: Array.from({ length: 20 }, () =>
+                    downloadFor('2.0.0-custom.1'),
                 ),
             });
             const result = await new AppUpdate().check();
@@ -358,7 +408,7 @@ describe('AppUpdate.check', () => {
                 result.kind === 'available'
                     ? result.release.downloadUrls.length
                     : -1,
-            ).toBe(5);
+            ).toBe(1);
         });
     });
 
@@ -394,5 +444,75 @@ describe('AppUpdate.check', () => {
                 release: { changeLog: ['前中后'] },
             });
         });
+
+        it('英文更新说明可选，清洗规则与中文相同，单条上限 400', async () => {
+            respondAll({
+                ...validRelease,
+                changeLogEn: ['[Fixed] a\u0000b', 42, '  ', 'x'.repeat(1000)],
+            });
+            const result = await new AppUpdate().check();
+            const release =
+                result.kind === 'available' ? result.release : undefined;
+            expect(release?.changeLog).toEqual(['修了一堆东西']);
+            expect(release?.changeLogEn).toEqual([
+                '[Fixed] ab',
+                'x'.repeat(400),
+            ]);
+
+            respondAll({ ...validRelease, changeLogEn: 'not an array' });
+            await expect(new AppUpdate().check()).resolves.toMatchObject({
+                release: { changeLogEn: [] },
+            });
+        });
+    });
+});
+
+describe('changeLogFor', () => {
+    const release = {
+        version: '2.0.0-custom.1',
+        changeLog: ['【修复】中文'],
+        changeLogEn: ['[Fixed] English'],
+        downloadUrls: [downloadFor('2.0.0-custom.1')],
+    };
+
+    it('简体、繁体中文界面显示中文', () => {
+        expect(changeLogFor(release, 'zh-CN')).toEqual(['【修复】中文']);
+        expect(changeLogFor(release, 'zh-TW')).toEqual(['【修复】中文']);
+    });
+
+    it('其他语言显示英文，没有英文时回退中文', () => {
+        expect(changeLogFor(release, 'en-US')).toEqual(['[Fixed] English']);
+        expect(changeLogFor({ ...release, changeLogEn: [] }, 'en-US')).toEqual([
+            '【修复】中文',
+        ]);
+    });
+});
+
+describe('splitChangeLogTag', () => {
+    it('拆出中文【】与英文 [] 前缀', () => {
+        expect(splitChangeLogTag('【修复】歌词不显示')).toEqual({
+            tag: '修复',
+            text: '歌词不显示',
+        });
+        expect(splitChangeLogTag('[Fixed] Lyrics missing')).toEqual({
+            tag: 'Fixed',
+            text: 'Lyrics missing',
+        });
+        expect(splitChangeLogTag('【破坏性变更】甲')).toEqual({
+            tag: '破坏性变更',
+            text: '甲',
+        });
+    });
+
+    it('没有前缀、前缀后没有正文、方括号不是类型词时原样返回', () => {
+        for (const line of [
+            '修复歌词不显示',
+            '【修复】',
+            '[#727] 歌词',
+            '[a](https://x) 链接',
+            '【一二三四五六七八九】过长',
+        ]) {
+            expect(splitChangeLogTag(line)).toEqual({ tag: null, text: line });
+        }
     });
 });
