@@ -1,0 +1,20 @@
+{
+    "version":  "1.0.1-custom.1",
+    "changeLog":  [
+                      "【新增】专属定制版升级渠道",
+                      "【新增】独立淡入淡出时长及三种曲线",
+                      "【新增】自定义播放倍速与本地 WebM 音频支持",
+                      "【新增】字体大小及日夜主题选项",
+                      "【优化】融合上游 1.0.1 及歌词、存储、插件超时修复"
+                  ],
+    "changeLogEn":  [
+                        "[New] Dedicated custom update channel",
+                        "[New] Independent fade durations and three fade curves",
+                        "[New] Custom playback speed and local WebM audio support",
+                        "[New] Font size and day/night theme options",
+                        "[Improved] Upstream 1.0.1 plus lyric, storage and plugin timeout fixes"
+                    ],
+    "download":  [
+                     "https://github.com/liuxiuzhen334-lgtm/MusicFree/releases/download/custom-v1.0.1-custom.1/MusicFree-1.0.1-custom.1-universal-release.apk"
+                 ]
+}
